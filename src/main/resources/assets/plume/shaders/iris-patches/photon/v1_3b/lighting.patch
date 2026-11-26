@@ -1,0 +1,31 @@
+@patch 2
+@require_function get_diffuse_lighting
+@require_ident light_levels
+@require_ident shadows
+@require_ident darknessFactor
+@require_ident nightVision
+
+@insert_before_function get_diffuse_lighting
+#ifndef PLUME_FULLBRIGHT_UNIFORMS_DECLARED
+#define PLUME_FULLBRIGHT_UNIFORMS_DECLARED
+uniform bool plumeFullbrightEnabled;
+uniform float plumeFullbrightMinLight;
+uniform float plumeOverrideAmbientLight;
+#endif
+
+@end
+
+@insert_after_function_open get_diffuse_lighting
+    float plumePhotonFullbrightStrength = max(
+        plumeFullbrightEnabled ? clamp(plumeFullbrightMinLight, 0.0, 1.0) : 0.0,
+        clamp(plumeOverrideAmbientLight, 0.0, 1.0)
+    );
+    if (plumePhotonFullbrightStrength > 0.0) {
+        light_levels = max(light_levels, vec2(plumePhotonFullbrightStrength));
+        ao = max(ao, plumePhotonFullbrightStrength);
+        float plumePhotonFullbrightSquared = plumePhotonFullbrightStrength * plumePhotonFullbrightStrength;
+        shadows = max(shadows, vec3(plumePhotonFullbrightSquared));
+        sss_depth = max(sss_depth, 0.0);
+    }
+
+@end

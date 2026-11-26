@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "plugin": "plume.client.mixins.PlumeMixinPlugin",
+  "minVersion": "0.8",
+  "package": "plume.client.mixins",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ProfilersMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

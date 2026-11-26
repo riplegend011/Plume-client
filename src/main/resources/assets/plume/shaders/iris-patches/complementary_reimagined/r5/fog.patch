@@ -1,0 +1,56 @@
+@patch 2
+@require_function DoBorderFog
+@require_function DoAtmosphericFog
+@require_function DoFog
+@require_ident isEyeInWater
+
+@insert_before_function DoFog
+#ifndef PLUME_WORLD_TWEAKS_FOG_UNIFORMS_DECLARED
+#define PLUME_WORLD_TWEAKS_FOG_UNIFORMS_DECLARED
+uniform bool plumeWorldTweaksFogControl;
+uniform bool plumeWorldTweaksFogModify;
+uniform float plumeWorldTweaksFogStart;
+uniform float plumeWorldTweaksFogEnd;
+uniform vec3 plumeWorldTweaksFogColor;
+uniform int plumeWorldTweaksFogDisableMask;
+#endif
+
+bool plumeDisableComplementaryFog() {
+    if (!plumeWorldTweaksFogControl) return false;
+    if (plumeWorldTweaksFogModify) return true;
+    if (isEyeInWater == 1 && (plumeWorldTweaksFogDisableMask & 1) != 0) return true;
+    if (isEyeInWater == 2 && (plumeWorldTweaksFogDisableMask & 2) != 0) return true;
+    if (isEyeInWater == 3 && (plumeWorldTweaksFogDisableMask & 4) != 0) return true;
+    #ifdef OVERWORLD
+        if ((plumeWorldTweaksFogDisableMask & 8) != 0) return true;
+    #endif
+    #ifdef NETHER
+        if ((plumeWorldTweaksFogDisableMask & 16) != 0) return true;
+    #endif
+    #ifdef END
+        if ((plumeWorldTweaksFogDisableMask & 32) != 0) return true;
+    #endif
+    return (plumeWorldTweaksFogDisableMask & 192) != 0;
+}
+
+void plumeApplyWorldTweaksFog(inout vec3 color, float lViewPos, float sceneDepth) {
+    float plumeFogRange = max(plumeWorldTweaksFogEnd - plumeWorldTweaksFogStart, 1.0);
+    float plumeFogDistance = min(lViewPos, plumeWorldTweaksFogEnd);
+    float plumeFog = smoothstep(0.0, 1.0, clamp((plumeFogDistance - plumeWorldTweaksFogStart) / plumeFogRange, 0.0, 1.0));
+    if (sceneDepth >= 0.999999) plumeFog *= 0.16;
+    color = mix(color, plumeWorldTweaksFogColor, plumeFog);
+}
+
+void plumeApplyWorldTweaksFog(inout vec4 color, float lViewPos, float sceneDepth) {
+    float plumeFogRange = max(plumeWorldTweaksFogEnd - plumeWorldTweaksFogStart, 1.0);
+    float plumeFogDistance = min(lViewPos, plumeWorldTweaksFogEnd);
+    float plumeFog = smoothstep(0.0, 1.0, clamp((plumeFogDistance - plumeWorldTweaksFogStart) / plumeFogRange, 0.0, 1.0));
+    if (sceneDepth >= 0.999999) plumeFog *= 0.16;
+    color.rgb = mix(color.rgb, plumeWorldTweaksFogColor, plumeFog);
+}
+
+@end
+
+@insert_after_function_open DoFog
+    if (plumeDisableComplementaryFog()) return;
+@end

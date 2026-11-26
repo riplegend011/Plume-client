@@ -1,0 +1,25 @@
+@patch 2
+@require_ident texCoord
+@require_call DoFog
+@require_ident lViewPos
+@require_ident z0
+
+@insert_zone declarations
+#ifndef PLUME_WORLD_TWEAKS_FOG_UNIFORMS_DECLARED
+#define PLUME_WORLD_TWEAKS_FOG_UNIFORMS_DECLARED
+uniform bool plumeWorldTweaksFogControl;
+uniform bool plumeWorldTweaksFogModify;
+uniform float plumeWorldTweaksFogStart;
+uniform float plumeWorldTweaksFogEnd;
+uniform vec3 plumeWorldTweaksFogColor;
+uniform int plumeWorldTweaksFogDisableMask;
+#endif
+
+@end
+
+@insert_before_drawbuffers 1
+    if (plumeWorldTweaksFogControl && plumeWorldTweaksFogModify && isEyeInWater != 1) {
+        plumeApplyWorldTweaksFog(color, lViewPos, z0);
+    }
+
+@end

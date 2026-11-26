@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "plugin": "plume.client.mixins.PlumeMixinPlugin",
+  "minVersion": "0.8",
+  "package": "plume.client.mixins",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "CommandEncoderDiagnosticsMixin",
+    "RenderPassWrapperDiagnosticsMixin",
+    "VulkanBackendMixin",
+    "VulkanCheckpointDiagnosticsMixin",
+    "VulkanCommandEncoderDiagnosticsMixin",
+    "VulkanDebugMessageMixin",
+    "VulkanDeviceDiagnosticsMixin",
+    "VulkanQueueSubmissionMixin",
+    "VulkanRenderPassDiagnosticsMixin",
+    "VulkanRenderPipelineDiagnosticsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

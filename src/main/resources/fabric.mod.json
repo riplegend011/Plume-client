@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "plume",
+  "version": "0.1.1",
+  "name": "Plume Client",
+  "description": "Plume Client - utility and PvP client for Minecraft 26.2 on Fabric.",
+  "authors": [
+    "pivosos2007"
+  ],
+  "contact": {
+  },
+  "license": "GPL-3",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "plume.client.Plume"
+    ]
+  },
+  "mixins": [
+    "plume.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": "*",
+    "minecraft": "26.2"
+  },
+  "suggests": {
+    "sodium": "*",
+    "iris": "*",
+    "immediatelyfast": "*",
+    "viafabricplus": "*"
+  }
+}
