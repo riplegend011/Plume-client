@@ -74,7 +74,7 @@ public final class ModulesCommand implements ClientCommand {
     public List<String> suggest(CommandContext ctx, int argIndex, String token) {
         if (argIndex != 1) return List.of();
         String lower = token == null ? "" : token.toLowerCase(Locale.ROOT);
-        return List.of("all", "enabled", "combat", "movement", "player", "visuals", "misc").stream()
+        return List.of("all", "enabled", "combat", "movement", "player", "visuals", "basefinder", "misc").stream()
                 .filter(value -> value.startsWith(lower)).toList();
     }
 

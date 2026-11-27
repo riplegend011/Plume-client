@@ -18,6 +18,7 @@ public enum ModulesMenuCategory {
     MOVEMENT("Movement", "accessibility", "movement"),
     PLAYER("Player", "user", "player"),
     VISUALS("Visuals", "tree-pine", "visual", "render", "visuals"),
+    BASEFINDER("Base Finder", "map-pin", "basefinder"),
     OTHER("Other", "ellipsis", "other", "misc", "miscellaneous", "exploit", "world");
 
     private final String title;

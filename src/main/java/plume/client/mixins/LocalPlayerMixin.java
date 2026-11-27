@@ -324,7 +324,8 @@ public abstract class LocalPlayerMixin implements ILocalPlayer {
     @Inject(method = "applyInput", at = @At("HEAD"), cancellable = true)
     private void freecam$blockWASD(CallbackInfo ci) {
         Freecam fc = Modules.get(Freecam.class);
-        if (fc != null && fc.isEnabled() && fc.isCameraInput()) {
+        if (fc != null && fc.isEnabled() && fc.isCameraInput()
+                && !fc.hasBodyMovementInput(this.input.keyPresses)) {
             ci.cancel();
         }
     }
@@ -341,17 +342,12 @@ public abstract class LocalPlayerMixin implements ILocalPlayer {
         Freecam fc = Modules.get(Freecam.class);
         if (fc == null || !fc.isEnabled() || !fc.isCameraInput()) return;
 
-        ((InputAccessor) this.input).setMovementVector(Vec2.ZERO);
-
-        boolean sneak = false;
-        boolean sprint = this.input.keyPresses.sprint();
-
-        this.input.keyPresses = new Input(
-                false, false, false, false,
-                false,
-                sneak,
-                sprint
-        );
+        fc.learnBodyInput(this.input.keyPresses);
+        Input bodyInput = fc.getBodyInput(this.input.keyPresses);
+        ((InputAccessor) this.input).setPlayerInput(bodyInput);
+        float forward = (bodyInput.forward() ? 1.0f : 0.0f) - (bodyInput.backward() ? 1.0f : 0.0f);
+        float sideways = (bodyInput.left() ? 1.0f : 0.0f) - (bodyInput.right() ? 1.0f : 0.0f);
+        ((InputAccessor) this.input).setMovementVector(new Vec2(sideways, forward).normalized());
     }
 
     @Inject(
@@ -490,10 +486,7 @@ public abstract class LocalPlayerMixin implements ILocalPlayer {
 
     @Unique
     private boolean shouldFreezeNow() {
-        boolean freezeModule = Modules.enabled(Freeze.class);
-        Freecam freecam = Modules.get(Freecam.class);
-        boolean freecamFreeze = freecam != null && freecam.freezePlayer() && freecam.isCameraInput();
-        return freezeModule || freecamFreeze;
+        return Modules.enabled(Freeze.class);
     }
 
     @Inject(method = "sendPosition", at = @At("HEAD"), cancellable = true)

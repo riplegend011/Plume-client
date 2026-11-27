@@ -24,8 +24,11 @@ import plume.client.features.module.ModuleInfo;
 public class FullBright extends Module {
 
     private static final String SETTING_MIN_LIGHT = "min_light";
+    private static final String SETTING_GAMMA = "gamma";
     private final NumberValue<Integer> minLight =
             num("fullBrightMinLight", SETTING_MIN_LIGHT, 15, 1, 15);
+    private final NumberValue<Float> gamma =
+            num("fullBrightGamma", SETTING_GAMMA, 8.0f, 1.0f, 16.0f);
 
     public int getMinLight() {
         return isEnabled() ? minLight.get() : 0;
@@ -33,6 +36,10 @@ public class FullBright extends Module {
 
     public float getMinLightStrength() {
         return isEnabled() ? Mth.clamp(minLight.get(), 1, 15) / 15.0f : 0.0f;
+    }
+
+    public float gamma() {
+        return isEnabled() ? Mth.clamp(gamma.get(), 1.0f, 16.0f) : 1.0f;
     }
 
     @EventHandler

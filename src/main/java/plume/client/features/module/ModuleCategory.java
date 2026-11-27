@@ -12,5 +12,6 @@ public enum ModuleCategory {
     MOVEMENT,
     PLAYER,
     VISUALS,
+    BASEFINDER,
     MISC
 }

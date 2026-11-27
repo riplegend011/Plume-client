@@ -58,6 +58,7 @@ import plume.client.features.module.modules.combat.TPSSync;
 import plume.client.features.module.modules.movement.ElytraFly;
 import plume.client.features.module.modules.movement.NoStun;
 import plume.client.features.module.modules.movement.Timer;
+import plume.client.features.module.modules.misc.SlowSwing;
 import plume.client.features.module.modules.visuals.NoRender;
 import plume.client.features.module.modules.visuals.WorldTweaks;
 import plume.client.util.aiming.RotationManager;
@@ -69,6 +70,16 @@ import plume.client.util.pvp.opponents.TotemPopCounter;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
+
+    @ModifyReturnValue(method = "getCurrentSwingDuration", at = @At("RETURN"))
+    private int plume$slowSwing(int vanillaDuration) {
+        SlowSwing module = Modules.get(SlowSwing.class);
+        Minecraft mc = Minecraft.getInstance();
+        if (module == null || !module.isEnabled() || (Object) this != mc.player) {
+            return vanillaDuration;
+        }
+        return module.getModifiedSwingDuration(vanillaDuration);
+    }
 
     @Unique
     private float plume$itemUseRemainder = 0f;

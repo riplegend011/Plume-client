@@ -9,7 +9,10 @@ package plume.client.features.module.modules.visuals;
 
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import plume.client.config.values.BindMode;
 import plume.client.config.values.BooleanValue;
@@ -34,13 +37,15 @@ public class Freecam extends Module {
     private static final String SETTING_TOGGLES = "toggles";
     private static final String SETTING_HORIZONTAL_SPEED = "horizontal_speed";
     private static final String SETTING_VERTICAL_SPEED = "vertical_speed";
+    private static final String SETTING_CHUNK_DISTANCE = "chunk_distance";
     private static final float SCROLL_FACTOR = 1.2f;
+    private static final int CHUNK_CAP = 32;
     private static final String SETTING_TOGGLE_INPUT = "toggle_input";
+    private static final Input NO_INPUT = new Input(false, false, false, false, false, false, false);
     private final BooleanMapValue toggles = group(
             "freecamToggles",
             SETTING_TOGGLES,
             Map.of(
-                    "Freeze player", true,
                     "Allow interact", false,
                     "Render hand", false,
                     "Disable on damage", true,
@@ -51,13 +56,16 @@ public class Freecam extends Module {
             num("horizontalSpeed", SETTING_HORIZONTAL_SPEED, 0.8, 0.1, 5.0);
     private final NumberValue<Double> verticalSpeed =
             num("verticalSpeed", SETTING_VERTICAL_SPEED, 0.8, 0.1, 5.0);
+    private final NumberValue<Integer> chunkDistance =
+            num("freecamChunkDistance", SETTING_CHUNK_DISTANCE, 12, 2, CHUNK_CAP);
     private final BooleanValue smoothing = bool("freecamSmoothing", "smoothing", true);
     private final BooleanValue showOwnBody = bool("freecamShowOwnBody", "show_own_body", true);
     private final BooleanValue showHands = bool("freecamShowHands", "show_hands", true);
     private final BooleanValue bodyUsesMovementKeys = bool("freecamBodyUsesMovementKeys", "body_uses_movement_keys", false);
     private final BooleanValue keepWalking = bool("freecamKeepWalking", "keep_walking", true);
     private final BooleanValue scrollSpeed = bool("freecamScrollSpeed", "scroll_speed", true);
-    private final BooleanValue scrollResets = bool("freecamScrollResets", "reset_scroll_speed", true);
+    private final BooleanValue scrollResets =
+            visibleWhen(bool("freecamScrollResets", "reset_scroll_speed", true), scrollSpeed::get);
     public CameraType prevPerspective;
     public FreecamEntity camEntity;
 
@@ -68,6 +76,10 @@ public class Freecam extends Module {
     public Vec3 camPosPrev = Vec3.ZERO;
     private boolean cameraInput = true;
     private double scrolled = 1.0;
+    private Input capturedBodyInput;
+    private int bodyInputLearnTicks;
+    private ChunkPos chunkFocus;
+    private int chunkRadius = -1;
 
     {
         setDefaultBind("F4");
@@ -96,10 +108,13 @@ public class Freecam extends Module {
 
         camPos = new Vec3(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ());
         camPosPrev = camPos;
+        capturedBodyInput = mc.player.input == null ? NO_INPUT : mc.player.input.keyPresses;
+        bodyInputLearnTicks = 40;
 
         camEntity = new FreecamEntity(mc.level);
         syncCameraEntity(camPos, camPos);
         mc.setCameraEntity(camEntity);
+        updateChunkView(mc);
     }
 
     @Override
@@ -112,7 +127,10 @@ public class Freecam extends Module {
         if (mc.player != null && mc.getCameraEntity() == camEntity) {
             mc.setCameraEntity(mc.player);
         }
+        restoreChunkView(mc);
         camEntity = null;
+        capturedBodyInput = null;
+        bodyInputLearnTicks = 0;
     }
 
     @EventHandler
@@ -130,10 +148,6 @@ public class Freecam extends Module {
                 : "Freecam input: Player";
 
         Notifier.info(msg);
-    }
-
-    public boolean freezePlayer() {
-        return isEnabled() && toggles.get("Freeze player");
     }
 
     public boolean allowInteract() {
@@ -168,6 +182,40 @@ public class Freecam extends Module {
         return isEnabled() && bodyUsesMovementKeys.get();
     }
 
+    public Input getBodyInput(Input currentInput) {
+        if (!isEnabled() || !cameraInput) {
+            return currentInput == null ? NO_INPUT : currentInput;
+        }
+        if (bodyUsesMovementKeys.get()) {
+            return currentInput == null ? NO_INPUT : currentInput;
+        }
+        return keepWalking.get() && capturedBodyInput != null ? capturedBodyInput : NO_INPUT;
+    }
+
+    public void learnBodyInput(Input currentInput) {
+        if (!isEnabled() || !cameraInput || !keepWalking.get() || bodyUsesMovementKeys.get()
+                || bodyInputLearnTicks <= 0 || currentInput == null) {
+            return;
+        }
+
+        Input previous = capturedBodyInput == null ? NO_INPUT : capturedBodyInput;
+        capturedBodyInput = new Input(
+                previous.forward() || currentInput.forward(),
+                previous.backward() || currentInput.backward(),
+                previous.left() || currentInput.left(),
+                previous.right() || currentInput.right(),
+                previous.jump() || currentInput.jump(),
+                previous.shift() || currentInput.shift(),
+                previous.sprint() || currentInput.sprint()
+        );
+        bodyInputLearnTicks--;
+    }
+
+    public boolean hasBodyMovementInput(Input currentInput) {
+        Input input = getBodyInput(currentInput);
+        return input.forward() || input.backward() || input.left() || input.right();
+    }
+
     @EventHandler
     private void onLightmapState(LightmapModifyEvent event) {
         if (useFullBright()) {
@@ -184,6 +232,7 @@ public class Freecam extends Module {
         camPosPrev = camPos;
         if (!cameraInput) {
             syncCameraEntity(camPos, camPosPrev);
+            updateChunkView(mc);
             return;
         }
 
@@ -204,6 +253,7 @@ public class Freecam extends Module {
 
         if (forward == 0 && strafe == 0 && vertical == 0) {
             syncCameraEntity(camPos, camPosPrev);
+            updateChunkView(mc);
             return;
         }
 
@@ -235,6 +285,7 @@ public class Freecam extends Module {
 
         camPos = camPos.add(move);
         syncCameraEntity(camPos, camPosPrev);
+        updateChunkView(mc);
     }
 
     public Vec3 getCameraPos(float tickDelta) {
@@ -289,6 +340,55 @@ public class Freecam extends Module {
             speed *= 0.5;
         }
         return speed;
+    }
+
+    private void updateChunkView(Minecraft mc) {
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
+
+        ClientChunkCache chunks = mc.level.getChunkSource();
+        ChunkPos cameraChunk = new ChunkPos(Mth.floor(camPos.x) >> 4, Mth.floor(camPos.z) >> 4);
+        ChunkPos playerChunk = mc.player.chunkPosition();
+        int span = Math.max(Math.abs(cameraChunk.x() - playerChunk.x()), Math.abs(cameraChunk.z() - playerChunk.z()));
+        int preferredDistance = Mth.clamp(chunkDistance.get(), 2, CHUNK_CAP);
+        ChunkPos nextFocus = span > preferredDistance
+                ? new ChunkPos(
+                        playerChunk.x() + (cameraChunk.x() - playerChunk.x()) / 2,
+                        playerChunk.z() + (cameraChunk.z() - playerChunk.z()) / 2
+                )
+                : cameraChunk;
+        int requiredRadius = Mth.clamp(Math.max(preferredDistance, span / 2 + 3), 2, CHUNK_CAP);
+
+        if (requiredRadius != chunkRadius) {
+            chunks.updateViewRadius(requiredRadius);
+            chunkRadius = requiredRadius;
+        }
+        if (!nextFocus.equals(chunkFocus)) {
+            chunks.updateViewCenter(nextFocus.x(), nextFocus.z());
+            chunkFocus = nextFocus;
+            if (mc.levelRenderer != null) {
+                mc.levelRenderer.clearVisibleSections();
+            }
+        }
+    }
+
+    private void restoreChunkView(Minecraft mc) {
+        chunkFocus = null;
+        chunkRadius = -1;
+        if (mc.level == null) {
+            return;
+        }
+
+        ClientChunkCache chunks = mc.level.getChunkSource();
+        if (mc.player != null) {
+            ChunkPos playerChunk = mc.player.chunkPosition();
+            chunks.updateViewCenter(playerChunk.x(), playerChunk.z());
+        }
+        chunks.updateViewRadius(mc.options.renderDistance().get());
+        if (mc.levelRenderer != null) {
+            mc.levelRenderer.clearVisibleSections();
+        }
     }
 
     public static boolean scroll(double amount) {

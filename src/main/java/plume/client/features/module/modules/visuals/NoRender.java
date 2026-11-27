@@ -41,6 +41,12 @@ public class NoRender extends Module {
     private static final String KEY_VIEW_OBSTRUCTION_FADE = "view_obstruction_fade";
     private static final String KEY_SCREEN_DARKENING = "screen_darkening";
     private static final String KEY_TOAST_HINTS = "toast_hints";
+    private static final String KEY_NAUSEA_PORTAL = "nausea_portal";
+    private static final String KEY_BLINDNESS_DARKNESS = "blindness_darkness";
+    private static final String KEY_SPAWNERS = "spawner_mobs";
+    private static final String KEY_FALLING_BLOCKS = "falling_blocks";
+    private static final String KEY_WEATHER = "weather";
+    private static final String KEY_ENTITY_FIRE = "entity_fire";
     private static final double VIEW_OBSTRUCTION_FADE_DISTANCE = 0.82;
     private static final double VIEW_OBSTRUCTION_BOX_EXPAND_XZ = 0.18;
     private static final double VIEW_OBSTRUCTION_BOX_EXPAND_Y = 0.28;
@@ -62,6 +68,12 @@ public class NoRender extends Module {
                 put(KEY_SCREEN_DARKENING, false);
                 put(KEY_TOAST_HINTS, false);
                 put(KEY_VIEW_OBSTRUCTION_FADE, false);
+                put(KEY_NAUSEA_PORTAL, true);
+                put(KEY_BLINDNESS_DARKNESS, true);
+                put(KEY_SPAWNERS, true);
+                put(KEY_FALLING_BLOCKS, false);
+                put(KEY_WEATHER, true);
+                put(KEY_ENTITY_FIRE, false);
             }}
     );
     private final BooleanValue viewObstructionFadeLivingEntities =
@@ -93,6 +105,30 @@ public class NoRender extends Module {
         if (!isEnabled()) return false;
 
         return toggles.get(key);
+    }
+
+    public boolean hideNauseaAndPortal() {
+        return isEnabled() && toggles.get(KEY_NAUSEA_PORTAL);
+    }
+
+    public boolean hideBlindnessAndDarkness() {
+        return isEnabled() && toggles.get(KEY_BLINDNESS_DARKNESS);
+    }
+
+    public boolean hideSpawnerMobs() {
+        return isEnabled() && toggles.get(KEY_SPAWNERS);
+    }
+
+    public boolean hideFallingBlocks() {
+        return isEnabled() && toggles.get(KEY_FALLING_BLOCKS);
+    }
+
+    public boolean hideWeather() {
+        return isEnabled() && toggles.get(KEY_WEATHER);
+    }
+
+    public boolean hideEntityFire() {
+        return isEnabled() && toggles.get(KEY_ENTITY_FIRE);
     }
 
     public boolean fireOnlyWhenResistant() {

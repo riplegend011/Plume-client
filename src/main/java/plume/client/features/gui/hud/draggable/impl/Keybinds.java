@@ -124,6 +124,7 @@ public final class Keybinds extends DraggableHudElement {
             case MOVEMENT -> "accessibility";
             case PLAYER -> "user";
             case VISUALS -> "tree-pine";
+            case BASEFINDER -> "map-pin";
             default -> "ellipsis";
         };
     }
