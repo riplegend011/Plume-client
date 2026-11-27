@@ -39,6 +39,7 @@ public abstract class LevelExtractorMixin {
 
         if (fc == null || !fc.isEnabled()) return;
         if (mc.player == null) return;
+        if (!fc.showOwnBody()) return;
 
         for (EntityRenderState state : renderStates.entityRenderStates) {
             if (state instanceof AvatarRenderState prs && prs.id == mc.player.getId()) {

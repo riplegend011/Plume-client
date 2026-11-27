@@ -703,7 +703,7 @@ public abstract class GameRendererMixin implements IrisFinalizedSceneRenderer {
     @Inject(method = "renderItemInHand(Lnet/minecraft/client/renderer/state/level/CameraRenderState;FLorg/joml/Matrix4fc;)V", at = @At("HEAD"), cancellable = true)
     private void freecam$hand(CameraRenderState cameraRenderState, float tickDelta, Matrix4fc positionMatrix, CallbackInfo ci) {
         Freecam fc = Modules.get(Freecam.class);
-        if (fc != null && fc.isEnabled() && !fc.renderHand()) {
+        if (fc != null && fc.isEnabled() && (!fc.renderHand() || !fc.showHands())) {
             ci.cancel();
         }
     }

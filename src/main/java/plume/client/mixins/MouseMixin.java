@@ -73,6 +73,9 @@ public class MouseMixin {
                 ci.cancel();
             }
         }
+        if (!ci.isCancelled() && Freecam.scroll(vertical)) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)

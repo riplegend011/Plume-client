@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import plume.client.config.values.BindMode;
+import plume.client.config.values.BooleanValue;
 import plume.client.config.values.BooleanMapValue;
 import plume.client.config.values.NumberValue;
 import plume.client.events.EventHandler;
@@ -21,6 +22,7 @@ import plume.client.features.module.Module;
 import plume.client.features.module.ModuleCategory;
 import plume.client.features.module.ModuleInfo;
 import plume.client.features.module.Notifier;
+import plume.client.features.module.Modules;
 import plume.client.util.entity.FreecamEntity;
 
 import java.util.Map;
@@ -32,6 +34,7 @@ public class Freecam extends Module {
     private static final String SETTING_TOGGLES = "toggles";
     private static final String SETTING_HORIZONTAL_SPEED = "horizontal_speed";
     private static final String SETTING_VERTICAL_SPEED = "vertical_speed";
+    private static final float SCROLL_FACTOR = 1.2f;
     private static final String SETTING_TOGGLE_INPUT = "toggle_input";
     private final BooleanMapValue toggles = group(
             "freecamToggles",
@@ -48,6 +51,13 @@ public class Freecam extends Module {
             num("horizontalSpeed", SETTING_HORIZONTAL_SPEED, 0.8, 0.1, 5.0);
     private final NumberValue<Double> verticalSpeed =
             num("verticalSpeed", SETTING_VERTICAL_SPEED, 0.8, 0.1, 5.0);
+    private final BooleanValue smoothing = bool("freecamSmoothing", "smoothing", true);
+    private final BooleanValue showOwnBody = bool("freecamShowOwnBody", "show_own_body", true);
+    private final BooleanValue showHands = bool("freecamShowHands", "show_hands", true);
+    private final BooleanValue bodyUsesMovementKeys = bool("freecamBodyUsesMovementKeys", "body_uses_movement_keys", false);
+    private final BooleanValue keepWalking = bool("freecamKeepWalking", "keep_walking", true);
+    private final BooleanValue scrollSpeed = bool("freecamScrollSpeed", "scroll_speed", true);
+    private final BooleanValue scrollResets = bool("freecamScrollResets", "reset_scroll_speed", true);
     public CameraType prevPerspective;
     public FreecamEntity camEntity;
 
@@ -57,6 +67,7 @@ public class Freecam extends Module {
     public Vec3 camPos = Vec3.ZERO;
     public Vec3 camPosPrev = Vec3.ZERO;
     private boolean cameraInput = true;
+    private double scrolled = 1.0;
 
     {
         setDefaultBind("F4");
@@ -76,6 +87,7 @@ public class Freecam extends Module {
             return;
         }
 
+        scrolled = 1.0;
         prevPerspective = mc.options.getCameraType();
         mc.options.setCameraType(CameraType.FIRST_PERSON);
 
@@ -93,6 +105,7 @@ public class Freecam extends Module {
     @Override
     public void onDisable() {
         Minecraft mc = Minecraft.getInstance();
+        scrolled = 1.0;
         if (prevPerspective != null) {
             mc.options.setCameraType(prevPerspective);
         }
@@ -137,6 +150,22 @@ public class Freecam extends Module {
 
     public boolean useFullBright() {
         return isEnabled() && toggles.get("Use FullBright");
+    }
+
+    public boolean showOwnBody() {
+        return isEnabled() && showOwnBody.get();
+    }
+
+    public boolean showHands() {
+        return isEnabled() && showHands.get();
+    }
+
+    public boolean keepWalking() {
+        return isEnabled() && keepWalking.get();
+    }
+
+    public boolean bodyUsesMovementKeys() {
+        return isEnabled() && bodyUsesMovementKeys.get();
     }
 
     @EventHandler
@@ -197,12 +226,12 @@ public class Freecam extends Module {
                 .add(rightVec.scale(strafe));
 
         if (move.lengthSqr() != 0) {
-            double speed = hSpeed();
+            double speed = effectiveHorizontalSpeed();
             if (o.keySprint.isDown()) speed *= 2.0;
             move = move.normalize().scale(speed);
         }
 
-        move = move.add(0, vertical * vSpeed(), 0);
+        move = move.add(0, vertical * effectiveVerticalSpeed(), 0);
 
         camPos = camPos.add(move);
         syncCameraEntity(camPos, camPosPrev);
@@ -238,6 +267,61 @@ public class Freecam extends Module {
 
     public double vSpeed() {
         return verticalSpeed.get();
+    }
+
+    private double effectiveHorizontalSpeed() {
+        double speed = horizontalSpeed.get();
+        if (scrollResets.get()) {
+            speed *= scrolled;
+        }
+        if (smoothing.get()) {
+            speed *= 0.5;
+        }
+        return speed;
+    }
+
+    private double effectiveVerticalSpeed() {
+        double speed = verticalSpeed.get();
+        if (scrollResets.get()) {
+            speed *= scrolled;
+        }
+        if (smoothing.get()) {
+            speed *= 0.5;
+        }
+        return speed;
+    }
+
+    public static boolean scroll(double amount) {
+        Freecam freecam = Modules.get(Freecam.class);
+        if (freecam == null || !freecam.isEnabled() || !freecam.scrollSpeed.get() || amount == 0.0) {
+            return false;
+        }
+
+        double factor = amount > 0.0 ? SCROLL_FACTOR : 1.0 / SCROLL_FACTOR;
+        if (freecam.scrollResets.get()) {
+            freecam.scrolled = Mth.clamp(
+                    freecam.scrolled * factor,
+                    freecam.horizontalSpeed.getMin() / freecam.horizontalSpeed.get(),
+                    freecam.horizontalSpeed.getMax() / freecam.horizontalSpeed.get()
+            );
+        } else {
+            freecam.horizontalSpeed.set(Mth.clamp(
+                    freecam.horizontalSpeed.get() * factor,
+                    freecam.horizontalSpeed.getMin(),
+                    freecam.horizontalSpeed.getMax()
+            ));
+            freecam.verticalSpeed.set(Mth.clamp(
+                    freecam.verticalSpeed.get() * factor,
+                    freecam.verticalSpeed.getMin(),
+                    freecam.verticalSpeed.getMax()
+            ));
+        }
+        return true;
+    }
+
+    public void turn(double deltaYaw, double deltaPitch) {
+        camYaw += (float) (deltaYaw * 0.15);
+        camPitch = Mth.clamp(camPitch + (float) (deltaPitch * 0.15), -90.0f, 90.0f);
     }
 
 }
